@@ -886,9 +886,32 @@ impl ResolveFilter for LastFilter {
             return Ok(ResolveContent::Content("".as_content()));
         };
 
+        // Django's `last` is `is_safe`, so a safe input stays safe.
+        let safe = match &content {
+            Content::String(ContentString::HtmlSafe(_)) => true,
+            Content::Py(PyContent {
+                content: object, ..
+            }) => {
+                #[allow(non_snake_case)]
+                let SafeData = SAFEDATA.import(py, "django.utils.safestring", "SafeData")?;
+                object
+                    .is_instance(SafeData)
+                    .map_err(|error| error.annotate(py, self.at, "here", template))?
+            }
+            _ => false,
+        };
+
         let obj = content.to_py(py);
 
         match obj.get_item(-1) {
+            Ok(last) if safe => Ok(ResolveContent::Content(Content::String(
+                ContentString::HtmlSafe(
+                    last.str()
+                        .map_err(|error| error.annotate(py, self.at, "here", template))?
+                        .extract::<String>()?
+                        .into(),
+                ),
+            ))),
             Ok(last) => Ok(ResolveContent::Content(Content::Py(PyContent {
                 content: last,
                 at: self.at,

@@ -35,6 +35,33 @@ def test_last(assert_render, template, context, expected):
     assert_render(template, context, expected)
 
 
+@pytest.mark.parametrize(
+    "template,context,expected",
+    [
+        pytest.param(
+            "{{ v|last }}",
+            {"v": mark_safe("a<")},
+            "<",
+            id="safe_input_keeps_safety",
+        ),
+        pytest.param(
+            "{{ v|safe|last }}",
+            {"v": "a<"},
+            "<",
+            id="safe_filter_then_last",
+        ),
+        pytest.param(
+            "{{ v|last }}",
+            {"v": "a<"},
+            "&lt;",
+            id="unsafe_input_stays_escaped",
+        ),
+    ],
+)
+def test_last_preserves_safety(assert_render, template, context, expected):
+    assert_render(template, context, expected)
+
+
 def test_last_chained_with_forloop(assert_render_error):
     template = "{% for x in 'ab' %}{{ forloop.counter0|last }}{% endfor %}"
     assert_render_error(
